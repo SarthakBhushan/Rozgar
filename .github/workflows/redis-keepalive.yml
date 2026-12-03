@@ -1,0 +1,24 @@
+name: Redis Keepalive
+
+on:
+  schedule:
+    - cron: "30 3 * * *"   # daily at 9:00 AM IST
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install redis-cli
+        run: sudo apt-get update && sudo apt-get install -y redis-tools
+
+      - name: Write to Upstash Redis
+        env:
+          REDIS_HOST: ${{ secrets.REDIS_HOST }}
+          REDISCLI_AUTH: ${{ secrets.REDIS_PASSWORD }}
+        run: |
+          result=$(redis-cli --tls -h "$REDIS_HOST" -p 6379 SET keepalive "$(date +%s)" EX 172800)
+          echo "$result"
+          test "$result" = "OK"
