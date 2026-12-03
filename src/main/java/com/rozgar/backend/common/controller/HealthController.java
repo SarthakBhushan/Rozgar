@@ -20,6 +20,14 @@ public class HealthController {
 
     private final JdbcTemplate jdbcTemplate;
 
+    @GetMapping("/live")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> liveness(){
+        Map<String, Object> healthInfo = new LinkedHashMap<>();
+        healthInfo.put("status","UP");
+        healthInfo.put("timestamp", Instant.now().toString());
+        return ResponseEntity.ok(ApiResponse.success("Service is up", healthInfo));
+    }
+
     @GetMapping
     public ResponseEntity<ApiResponse<Map<String, Object>>> checkHealth() {
         Map<String, Object> healthInfo = new LinkedHashMap<>();

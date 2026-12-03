@@ -12,6 +12,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.io.IOException;
 import java.time.Duration;
@@ -23,14 +24,16 @@ import java.util.concurrent.ConcurrentHashMap;
 @Order(1)
 public class RateLimitFilter extends OncePerRequestFilter {
 
+    private static final int CAPACITY = 10;
+    @Value("${rozgar.security.trusted-proxy-hops:1}")
+    private int trustedProxyHops;
     // One bucket per IP address — stored in memory
     private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
 
     // 10 requests per minute per IP on auth endpoints
     private Bucket createBucket() {
         return Bucket.builder()
-                .addLimit(Bandwidth.classic(10,
-                        Refill.greedy(10, Duration.ofMinutes(1))))
+                .addLimit(Bandwidth.classic(CAPACITY, Refill.greedy(CAPACITY, Duration.ofMinutes(1))))
                 .build();
     }
 
@@ -62,16 +65,21 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     // Handles proxies (Render puts real IP in X-Forwarded-For)
     private String getClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
+        if (trustedProxyHops > 0) {
+            String forwarded = request.getHeader("X-Forwarded-For");
+            if (forwarded != null && !forwarded.isBlank()) {
+                String[] parts = forwarded.split(",");
+                int idx = parts.length - trustedProxyHops;   // count from the RIGHT (proxy-added entries)
+                String candidate = parts[Math.max(idx, 0)].trim();
+                if (!candidate.isEmpty()) return candidate;
+            }
         }
         return request.getRemoteAddr();
     }
 
-    @Scheduled(fixedRate = 3600000)
-    public void clearStaleBuckets(){
-        log.info("clearing up in memory rate limit buckets. Current size: {}", buckets.size());
-        buckets.clear();
+    @Scheduled(fixedRate = 600_000)
+    public void evictIdleBuckets() {
+        buckets.entrySet().removeIf(e -> e.getValue().getAvailableTokens() >= CAPACITY);
     }
+
 }

@@ -34,11 +34,15 @@ public class BusinessService {
             throw new ConflictException("You already have a registered business");
         }
 
-        if(request.gstNumber()!=null && businessRepository.existsByGstNumber(request.gstNumber())){
+        String gst = (request.gstNumber() != null && !request.gstNumber().isBlank()) ? request.gstNumber() : null;
+        String pan = (request.panNumber() != null && !request.panNumber().isBlank()) ? request.panNumber() : null;
+        String website = (request.website() != null && !request.website().isBlank()) ? request.website() : null;
+
+        if(gst != null && businessRepository.existsByGstNumber(gst)){
             throw new ConflictException("A business with this GST number already exists");
         }
 
-        if(request.panNumber()!=null && businessRepository.existsByPanNumber(request.panNumber())){
+        if(pan != null && businessRepository.existsByPanNumber(pan)){
             throw new ConflictException("A business with this PAN number already exists");
         }
 
@@ -46,14 +50,14 @@ public class BusinessService {
                 .name(request.name())
                 .description(request.description())
                 .businessType(request.businessType())
-                .gstNumber(request.gstNumber())
-                .panNumber(request.panNumber())
+                .gstNumber(gst)
+                .panNumber(pan)
                 .city(request.city())
                 .state(request.state())
                 .pincode(request.pincode())
                 .address(request.address())
                 .phone(request.phone())
-                .website(request.website())
+                .website(website)
                 .bankAccountNumber(request.bankAccountNumber())
                 .ifscCode(request.ifscCode())
                 .accountHolderName(request.accountHolderName())
@@ -67,7 +71,7 @@ public class BusinessService {
 
     @Transactional(readOnly = true)
     public BusinessResponse getById(Long id){
-        return BusinessResponse.from(findById(id));
+        return BusinessResponse.publicView(findById(id));
     }
 
     @Transactional(readOnly = true)
@@ -94,6 +98,10 @@ public class BusinessService {
         if (request.address()      != null) business.setAddress(request.address());
         if (request.phone()        != null) business.setPhone(request.phone());
         if (request.website()      != null) business.setWebsite(request.website());
+        if (request.bankAccountNumber() != null && !request.bankAccountNumber().isBlank()) business.setBankAccountNumber(request.bankAccountNumber());
+        if (request.ifscCode()          != null && !request.ifscCode().isBlank()) business.setIfscCode(request.ifscCode());
+        if (request.accountHolderName() != null && !request.accountHolderName().isBlank()) business.setAccountHolderName(request.accountHolderName());
+        if (request.bankName()          != null && !request.bankName().isBlank()) business.setBankName(request.bankName());
         return BusinessResponse.from(businessRepository.save(business));
     }
 
@@ -114,9 +122,25 @@ public class BusinessService {
 
         Page<BusinessResponse> businesses = businessRepository
                 .searchBusinesses(BusinessStatus.VERIFIED, type, city, pageable)
-                .map(BusinessResponse::from);
+                .map(BusinessResponse::publicView);
 
         return PagedResponse.from(businesses);
+    }
+
+    @Transactional(readOnly = true)
+    public PagedResponse<BusinessResponse> listByStatus(BusinessStatus status, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        Page<BusinessResponse> businesses = businessRepository
+                .findByStatus(status, pageable)
+                .map(BusinessResponse::from);
+        return PagedResponse.from(businesses);
+    }
+
+    @Transactional
+    public BusinessResponse updateStatus(Long id, BusinessStatus status) {
+        Business business = findById(id);
+        business.setStatus(status);
+        return BusinessResponse.from(businessRepository.save(business));
     }
 
     private Business findById(Long id){

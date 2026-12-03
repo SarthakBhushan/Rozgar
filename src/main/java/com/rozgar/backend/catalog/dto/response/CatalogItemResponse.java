@@ -1,5 +1,6 @@
 package com.rozgar.backend.catalog.dto.response;
 
+import com.rozgar.backend.business.entity.Business;
 import com.rozgar.backend.catalog.entity.CatalogItem;
 import com.rozgar.backend.catalog.enums.CatalogItemStatus;
 import com.rozgar.backend.catalog.enums.CatalogItemType;
@@ -18,12 +19,19 @@ public record CatalogItemResponse(
         String unit,
         Integer minOrderQuantity,
         Long businessId,
+        String businessName,            // null if business wasn't resolved by caller
+        String businessCity,
+        String imageUrl,                // null until seller uploads one
         CatalogItemStatus status,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
 
     public static CatalogItemResponse from(CatalogItem item) {
+        return from(item, null);
+    }
+
+    public static CatalogItemResponse from(CatalogItem item, Business business) {
         return new CatalogItemResponse(
                 item.getId(),
                 item.getName(),
@@ -35,6 +43,9 @@ public record CatalogItemResponse(
                 item.getUnit(),
                 item.getMinOrderQuantity(),
                 item.getBusinessId(),
+                business != null ? business.getName() : null,
+                business != null ? business.getCity() : null,
+                item.getImageUrl(),
                 item.getStatus(),
                 item.getCreatedAt(),
                 item.getUpdatedAt()

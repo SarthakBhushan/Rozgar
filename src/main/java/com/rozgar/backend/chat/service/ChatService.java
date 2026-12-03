@@ -53,24 +53,23 @@ public class ChatService {
         Rfq rfq = rfqRepository.findById(rfqId)
                 .orElseThrow(() -> new ResourceNotFoundException("RFQ", String.valueOf(rfqId)));
 
+        com.rozgar.backend.rfq.entity.Quote acceptedQuote = quoteRepository.findByRfqIdAndStatus(rfqId,
+                        com.rozgar.backend.rfq.enums.QuoteStatus.ACCEPTED)
+                .stream().findFirst()
+                .orElseThrow(() -> new BadRequestException("No accepted quote found for this RFQ. Accept a quote first."));
+
         boolean isBuyer = rfq.getBuyerUserId().equals(currentUser.getId());
-        if(!isBuyer){
-            businessRepository.findByOwnerId(currentUser.getId())
-                    .orElseThrow(()-> new BadRequestException("You must have a registered business to start a negotiation thread."));
+        boolean isSeller = acceptedQuote.getSellerUserId().equals(currentUser.getId());
+        if (!isBuyer && !isSeller) {
+            throw new ForbiddenException("Only the RFQ buyer or accepted seller can start the conversation thread.");
         }
-
-        Business sellerBusiness = isBuyer ?
-                findSellerBusinessForRfq(rfq) : businessRepository.findByOwnerId(currentUser.getId()).orElseThrow();
-
-        Long sellerUserId = isBuyer ?
-                findSellerUserIdForRfq(rfq) : currentUser.getId();
 
         ConversationThread thread = ConversationThread.builder()
                 .rfqId(rfqId)
                 .buyerUserId(rfq.getBuyerUserId())
-                .sellerUserId(sellerUserId)
+                .sellerUserId(acceptedQuote.getSellerUserId())
                 .buyerBusinessId(rfq.getBuyerBusinessId())
-                .sellerBusinessId(sellerBusiness.getId())
+                .sellerBusinessId(acceptedQuote.getSellerBusinessId())
                 .build();
 
         return ThreadResponse.from(threadRepository.save(thread));
@@ -139,7 +138,7 @@ public class ChatService {
         // Mark messages as read when history is fetched
         messageRepository.markAllAsRead(threadId, currentUser.getId());
 
-        Pageable pageable = PageRequest.of(page, size, Sort.by("sent_at").ascending());
+        Pageable pageable = PageRequest.of(page, size, Sort.by("sentAt").descending());
         return PagedResponse.from(
                 messageRepository.findByThreadId(threadId, pageable)
                         .map(MessageResponse::from));

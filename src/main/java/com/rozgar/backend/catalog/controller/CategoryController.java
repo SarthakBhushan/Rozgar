@@ -1,8 +1,9 @@
 package com.rozgar.backend.catalog.controller;
 
-
 import com.rozgar.backend.catalog.dto.response.CategoryResponse;
 import com.rozgar.backend.catalog.entity.Category;
+import com.rozgar.backend.catalog.enums.CatalogItemStatus;
+import com.rozgar.backend.catalog.repository.CatalogItemRepository;
 import com.rozgar.backend.catalog.repository.CategoryRepository;
 import com.rozgar.backend.common.exception.ConflictException;
 import com.rozgar.backend.common.exception.ResourceNotFoundException;
@@ -21,12 +22,14 @@ import java.util.List;
 public class CategoryController {
 
     private final CategoryRepository categoryRepository;
+    private final CatalogItemRepository catalogItemRepository;
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<CategoryResponse>>> getAll(){
         List<CategoryResponse> categories = categoryRepository.findAll()
                 .stream()
-                .map(CategoryResponse::from)
+                .map(c -> CategoryResponse.from(
+                        c, catalogItemRepository.countByCategoryIdAndStatus(c.getId(), CatalogItemStatus.ACTIVE)))
                 .toList();
         return ResponseEntity.ok(ApiResponse.success(categories));
     }
@@ -48,7 +51,7 @@ public class CategoryController {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Category created", CategoryResponse.from(saved)));
+                .body(ApiResponse.success("Category created", CategoryResponse.from(saved, 0L)));
     }
 
     @DeleteMapping("/{id}")

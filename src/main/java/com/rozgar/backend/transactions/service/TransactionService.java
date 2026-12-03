@@ -119,6 +119,9 @@ public class TransactionService {
         if (!quote.getRfq().getId().equals(request.rfqId())) {
             throw new BadRequestException("This quote does not belong to the specified RFQ.");
         }
+        if (quote.getStatus() != com.rozgar.backend.rfq.enums.QuoteStatus.ACCEPTED) {
+            throw new BadRequestException("Order can only be created for an ACCEPTED quote.");
+        }
 
         BigDecimal totalAmount = quote.getPricePerUnit()
                 .multiply(BigDecimal.valueOf(rfq.getQuantity()));
@@ -200,17 +203,37 @@ public class TransactionService {
             throw new BadRequestException("Cannot initiate payment for a cancelled order.");
         }
 
-        // Return existing pending payment if already initiated
+        BigDecimal baseAmount = order.getTotalAmount();
+        BigDecimal gstAmount = baseAmount.multiply(new BigDecimal("0.18")).setScale(2, java.math.RoundingMode.HALF_UP);
+        BigDecimal totalWithGst = baseAmount.add(gstAmount).setScale(2, java.math.RoundingMode.HALF_UP);
+
+        // Return existing payment or retry if FAILED
         return paymentRepository.findByOrderId(orderId).map(existing -> {
             if (existing.getStatus() == PaymentStatus.SUCCESS) {
                 throw new BadRequestException("Payment already completed for this order.");
+            }
+            if (existing.getStatus() == PaymentStatus.FAILED) {
+                String razorpayOrderId;
+                try {
+                    razorpayOrderId = razorpayGatewayService.createRazorpayOrder(
+                            totalWithGst, "INR", "rozgar-order-" + orderId);
+                } catch (Exception e) {
+                    log.error("Razorpay order creation failed for order {}", orderId, e);
+                    throw new BadRequestException("Payment initiation failed. Please try again.");
+                }
+                existing.setRazorpayOrderId(razorpayOrderId);
+                existing.setAmount(totalWithGst);
+                existing.setRazorpayPaymentId(null);
+                existing.setRazorpaySignature(null);
+                existing.setStatus(PaymentStatus.PENDING);
+                return PaymentResponse.from(paymentRepository.save(existing));
             }
             return PaymentResponse.from(existing);
         }).orElseGet(() -> {
             String razorpayOrderId;
             try {
                 razorpayOrderId = razorpayGatewayService.createRazorpayOrder(
-                        order.getTotalAmount(), "INR", "rozgar-order-" + orderId);
+                        totalWithGst, "INR", "rozgar-order-" + orderId);
             } catch (Exception e) {
                 log.error("Razorpay order creation failed for order {}", orderId, e);
                 throw new BadRequestException("Payment initiation failed. Please try again.");
@@ -219,7 +242,7 @@ public class TransactionService {
             Payment payment = Payment.builder()
                     .order(order)
                     .razorpayOrderId(razorpayOrderId)
-                    .amount(order.getTotalAmount())
+                    .amount(totalWithGst)
                     .currency("INR")
                     .status(PaymentStatus.PENDING)
                     .build();
@@ -231,13 +254,21 @@ public class TransactionService {
     //Verify payment
 
     @Transactional
-    public PaymentResponse verifyPayment(VerifyPaymentRequest request, User currentUser) {
+    public PaymentResponse verifyPayment(Long orderId, VerifyPaymentRequest request, User currentUser) {
         Payment payment = paymentRepository.findByRazorpayOrderId(request.razorpayOrderId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Payment not found for Razorpay order: " + request.razorpayOrderId()));
 
+        if (!payment.getOrder().getId().equals(orderId)) {
+            throw new BadRequestException("Payment does not match specified order ID.");
+        }
+
         if (!payment.getOrder().getBuyerUserId().equals(currentUser.getId())) {
             throw new ForbiddenException("You are not the buyer for this payment.");
+        }
+
+        if (payment.getStatus() == PaymentStatus.SUCCESS) {
+            return PaymentResponse.from(payment);
         }
 
         boolean valid = razorpayGatewayService.verifySignature(
@@ -246,8 +277,6 @@ public class TransactionService {
                 request.razorpaySignature());
 
         if (!valid) {
-            payment.setStatus(PaymentStatus.FAILED);
-            paymentRepository.save(payment);
             throw new BadRequestException("Payment signature verification failed.");
         }
 
@@ -308,18 +337,18 @@ public class TransactionService {
                 + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMM"))
                 + "-" + String.format("%05d", order.getId());
 
-        BigDecimal gstRate   = new BigDecimal("0.18");
-        BigDecimal gstAmount = order.getTotalAmount().multiply(gstRate);
-        BigDecimal total     = order.getTotalAmount().add(gstAmount);
+        BigDecimal baseAmount = order.getTotalAmount();
+        BigDecimal gstAmount = baseAmount.multiply(new BigDecimal("0.18")).setScale(2, java.math.RoundingMode.HALF_UP);
+        BigDecimal totalAmount = baseAmount.add(gstAmount).setScale(2, java.math.RoundingMode.HALF_UP);
 
         invoiceRepository.save(Invoice.builder()
                 .invoiceNumber(invoiceNumber)
                 .orderId(order.getId())
                 .buyerUserId(order.getBuyerUserId())
                 .sellerBusinessId(order.getSellerBusinessId())
-                .amount(order.getTotalAmount())
+                .amount(baseAmount)
                 .gstAmount(gstAmount)
-                .totalAmount(total)
+                .totalAmount(totalAmount)
                 .currency("INR")
                 .build());
 

@@ -58,6 +58,9 @@ public class CatalogItem {
     @Builder.Default
     private CatalogItemStatus status = CatalogItemStatus.ACTIVE;
 
+    @Column(length = 500)
+    private String imageUrl;
+
     @CreatedDate
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;

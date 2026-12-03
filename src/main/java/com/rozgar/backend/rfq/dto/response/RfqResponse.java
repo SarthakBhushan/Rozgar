@@ -22,11 +22,13 @@ public record RfqResponse(
         Long targetSellerBusinessId,
         Long catalogItemId,
         RfqStatus status,
+        int quoteCount,
         List<QuoteResponse> quotes,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
     public static RfqResponse from(Rfq rfq) {
+        int count = rfq.getQuotes() != null ? rfq.getQuotes().size() : 0;
         return new RfqResponse(
                 rfq.getId(),
                 rfq.getTitle(),
@@ -41,7 +43,8 @@ public record RfqResponse(
                 rfq.getTargetSellerBusinessId(),
                 rfq.getCatalogItemId(),
                 rfq.getStatus(),
-                rfq.getQuotes().stream().map(QuoteResponse::from).toList(),
+                count,
+                List.of(),
                 rfq.getCreatedAt(),
                 rfq.getUpdatedAt()
         );

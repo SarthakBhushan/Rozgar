@@ -1,9 +1,7 @@
 package com.rozgar.backend.auth.controller;
 
 
-import com.rozgar.backend.auth.dto.AuthResponse;
-import com.rozgar.backend.auth.dto.LoginRequest;
-import com.rozgar.backend.auth.dto.RegisterRequest;
+import com.rozgar.backend.auth.dto.*;
 import com.rozgar.backend.auth.service.AuthService;
 import com.rozgar.backend.common.response.ApiResponse;
 import jakarta.validation.Valid;
@@ -23,12 +21,27 @@ public class AuthController {
     private final AuthService authService;
 
     @PostMapping("/register")
-    public ResponseEntity<ApiResponse<AuthResponse>> register(
+    public ResponseEntity<ApiResponse<RegisterInitiatedResponse>> register(
             @RequestBody @Valid RegisterRequest request){
-        AuthResponse response = authService.register(request);
+        RegisterInitiatedResponse response = authService.register(request);
+        return ResponseEntity
+                .ok(ApiResponse.success("OTP sent to your email. Verify to complete registration.", response));
+    }
+
+    @PostMapping("/verify-otp")
+    public ResponseEntity<ApiResponse<AuthResponse>> verifyOtp(
+            @RequestBody @Valid VerifyOtpRequest request){
+        AuthResponse response = authService.verifyOtp(request);
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Registered successfully", response));
+                .body(ApiResponse.success("Email verified. Registration complete!", response));
+    }
+
+    @PostMapping("/resend-otp")
+    public ResponseEntity<ApiResponse<Void>> resendOtp(
+            @RequestBody @Valid ResendOtpRequest request){
+        authService.resendOtp(request);
+        return ResponseEntity.ok(ApiResponse.success("A new OTP has been sent to your email."));
     }
 
     @PostMapping("/login")

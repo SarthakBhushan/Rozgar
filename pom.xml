@@ -51,7 +51,7 @@
 		<!-- REST controllers, Jackson JSON serialization -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-web</artifactId>
+			<artifactId>spring-boot-starter-restclient</artifactId>
 		</dependency>
 
 		<!-- WebSocket + STOMP (real-time chat) -->
@@ -118,8 +118,8 @@
 
 		<!-- Flyway: versioned schema migrations -->
 		<dependency>
-			<groupId>org.flywaydb</groupId>
-			<artifactId>flyway-core</artifactId>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-flyway</artifactId>
 		</dependency>
 
 		<!-- Flyway PostgreSQL support (required for Flyway 10+) -->
@@ -186,12 +186,6 @@
 			<version>${aws.s3.version}</version>
 		</dependency>
 
-		<!-- MinIO client (local dev — S3-compatible) -->
-		<dependency>
-			<groupId>io.minio</groupId>
-			<artifactId>minio</artifactId>
-			<version>${minio.version}</version>
-		</dependency>
 
 		<!-- ────────────────────────────────────────────────
              PAYMENTS

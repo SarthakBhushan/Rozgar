@@ -65,7 +65,7 @@ public class RazorpayGatewayService {
         try{
             RazorpayClient client = new RazorpayClient(keyId, keySecret);
             JSONObject orderRequest = new JSONObject();
-            orderRequest.put("amount", amount.multiply(BigDecimal.valueOf(100)).intValue());
+            orderRequest.put("amount", amount.multiply(BigDecimal.valueOf(100)).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact());
             orderRequest.put("currency", currency);
             orderRequest.put("receipt", receipt);
             com.razorpay.Order order = client.orders.create(orderRequest);
@@ -101,7 +101,7 @@ public class RazorpayGatewayService {
             RazorpayClient client = new RazorpayClient(keyId, keySecret);
             JSONObject transferRequest = new JSONObject();
             transferRequest.put("account", linkedAccountId);
-            transferRequest.put("amount", amount.multiply(BigDecimal.valueOf(100)).intValue());
+            transferRequest.put("amount", amount.multiply(BigDecimal.valueOf(100)).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact());
             transferRequest.put("currency", "INR");
             client.payments.transfer(paymentId, transferRequest);
             log.info("Transfer of {} to {} successful", amount, linkedAccountId);

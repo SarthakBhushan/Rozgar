@@ -52,4 +52,29 @@ public record BusinessResponse(
                 b.getUpdatedAt()
         );
     }
+
+    public static BusinessResponse publicView(Business b){
+        return new BusinessResponse(
+                b.getId(),
+                b.getName(),
+                b.getDescription(),
+                b.getBusinessType(),
+                b.getGstNumber(),
+                null,
+                b.getCity(),
+                b.getState(),
+                b.getPincode(),
+                b.getAddress(),
+                b.getPhone(),
+                b.getWebsite(),
+                null,
+                null,
+                null,
+                null,
+                b.getStatus(),
+                null,
+                b.getCreatedAt(),
+                b.getUpdatedAt()
+        );
+    }
 }

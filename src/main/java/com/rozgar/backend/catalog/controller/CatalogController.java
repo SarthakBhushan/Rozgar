@@ -15,6 +15,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/v1/catalog")
@@ -47,6 +49,16 @@ public class CatalogController {
 
         CatalogItemResponse response = catalogService.updateItem(id, request, currentUser);
         return ResponseEntity.ok(ApiResponse.success("Item updated successfully", response));
+    }
+
+    @PostMapping(value = "/{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<CatalogItemResponse>> uploadImage(
+            @PathVariable Long id,
+            @RequestParam("file") MultipartFile file,
+            @AuthenticationPrincipal User currentUser) {
+
+        CatalogItemResponse response = catalogService.uploadImage(id, file, currentUser);
+        return ResponseEntity.ok(ApiResponse.success("Image uploaded successfully", response));
     }
 
     @DeleteMapping("/{id}")
@@ -85,20 +97,10 @@ public class CatalogController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size){
 
-        if(categoryId!=null){
-            return ResponseEntity.ok(
-                    ApiResponse.success(
-                            catalogService.browseByCategory(categoryId, page, size)));
-        }
-
-        if(type!=null){
-            return ResponseEntity.ok(
-                    ApiResponse.success(
-                            catalogService.browseByType(type, page, size)));
-        }
-
         return ResponseEntity.ok(
-                ApiResponse.success("Provide type or categoryId to browse", null));
+                ApiResponse.success(
+                        catalogService.browse(categoryId, type, page, size)
+                ));
 
     }
 }

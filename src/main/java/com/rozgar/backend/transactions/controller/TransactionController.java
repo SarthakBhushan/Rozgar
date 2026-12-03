@@ -100,7 +100,7 @@ public class TransactionController {
             @PathVariable Long id,
             @RequestBody @Valid VerifyPaymentRequest request,
             @AuthenticationPrincipal User currentUser) {
-        PaymentResponse response = transactionService.verifyPayment(request, currentUser);
+        PaymentResponse response = transactionService.verifyPayment(id, request, currentUser);
         return ResponseEntity.ok(
                 ApiResponse.success("Payment verified. Invoice generated.", response));
     }
