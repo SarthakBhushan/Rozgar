@@ -31,7 +31,7 @@ razorpay:
 
 rozgar:
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:https://rozgar-frontend-dusky.vercel.app}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:https://rozgar-frontend-dusky.vercel.app,https://rozgar-frontend-*.vercel.app}
 
 # Swagger disabled in prod
 springdoc:
