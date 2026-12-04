@@ -40,6 +40,11 @@ springdoc:
   api-docs:
     enabled: false
 
+management:
+  health:
+    redis:
+      enabled: false
+
 logging:
   level:
     root: WARN
