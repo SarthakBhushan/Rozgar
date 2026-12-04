@@ -62,6 +62,10 @@ rozgar:
     secret-key: ${STORAGE_SECRET_KEY}
     endpoint: ${STORAGE_ENDPOINT:}              # blank = real AWS S3. Set for MinIO, e.g. http://localhost:9000
     public-url-base: ${STORAGE_PUBLIC_URL_BASE}
+  ai:
+    api-key: ${GEMINI_API_KEY:}
+    model: ${GEMINI_MODEL:gemini-2.5-flash}
+    timeout-ms: ${GEMINI_TIMEOUT_MS:2500}
 
 
 management:

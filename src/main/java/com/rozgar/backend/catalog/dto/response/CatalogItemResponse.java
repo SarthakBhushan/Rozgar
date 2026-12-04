@@ -32,6 +32,10 @@ public record CatalogItemResponse(
     }
 
     public static CatalogItemResponse from(CatalogItem item, Business business) {
+        return from(item, business, item.getImageUrl());
+    }
+
+    public static CatalogItemResponse from(CatalogItem item, Business business, String resolvedImageUrl) {
         return new CatalogItemResponse(
                 item.getId(),
                 item.getName(),
@@ -45,7 +49,7 @@ public record CatalogItemResponse(
                 item.getBusinessId(),
                 business != null ? business.getName() : null,
                 business != null ? business.getCity() : null,
-                item.getImageUrl(),
+                resolvedImageUrl,
                 item.getStatus(),
                 item.getCreatedAt(),
                 item.getUpdatedAt()

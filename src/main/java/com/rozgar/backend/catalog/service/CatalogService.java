@@ -6,6 +6,8 @@ import com.rozgar.backend.business.repository.BusinessRepository;
 import com.rozgar.backend.catalog.dto.request.CreateCatalogItemRequest;
 import com.rozgar.backend.catalog.dto.request.UpdateCatalogItemRequest;
 import com.rozgar.backend.catalog.dto.response.CatalogItemResponse;
+import com.rozgar.backend.catalog.dto.response.CatalogSearchResponse;
+import com.rozgar.backend.catalog.dto.response.QueryExpansion;
 import com.rozgar.backend.catalog.entity.CatalogItem;
 import com.rozgar.backend.catalog.entity.Category;
 import com.rozgar.backend.catalog.enums.CatalogItemStatus;
@@ -28,6 +30,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.math.BigDecimal;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -42,6 +47,7 @@ public class CatalogService {
     private final CategoryRepository categoryRepository;
     private final BusinessRepository businessRepository;
     private final StorageService storageService;
+    private final AiQueryExpansionService aiQueryExpansionService;
 
     @Transactional
     @CacheEvict(value = "catalogItems", allEntries = true)
@@ -67,15 +73,14 @@ public class CatalogService {
                 .status(CatalogItemStatus.ACTIVE)
                 .build();
 
-        return CatalogItemResponse.from(catalogItemRepository.save(item), business);
+        return toResponse(catalogItemRepository.save(item), business);
     }
 
     @Transactional(readOnly = true)
-    @Cacheable(value = "catalogItemDetails", key = "#id")
     public CatalogItemResponse getById(Long id) {
         CatalogItem item = findById(id);
         Business business = businessRepository.findById(item.getBusinessId()).orElse(null);
-        return CatalogItemResponse.from(item, business);
+        return toResponse(item, business);
     }
 
     @Transactional
@@ -103,7 +108,7 @@ public class CatalogService {
             item.setCategory(category);
         }
 
-        return CatalogItemResponse.from(catalogItemRepository.save(item), business);
+        return toResponse(catalogItemRepository.save(item), business);
     }
 
     @Transactional
@@ -130,7 +135,7 @@ public class CatalogService {
         item.setImageUrl(url);
         catalogItemRepository.save(item);
 
-        return CatalogItemResponse.from(item, business);
+        return toResponse(item, business);
     }
 
     @Transactional
@@ -153,7 +158,7 @@ public class CatalogService {
         return PagedResponse.from(
                 catalogItemRepository
                         .findByBusinessId(business.getId(), pageable)
-                        .map(item -> CatalogItemResponse.from(item, business)));
+                        .map(item -> toResponse(item, business)));
     }
 
     @Transactional(readOnly = true)
@@ -163,7 +168,7 @@ public class CatalogService {
         return PagedResponse.from(
                 catalogItemRepository
                         .findByBusinessIdAndStatus(businessId, CatalogItemStatus.ACTIVE, pageable)
-                        .map(item -> CatalogItemResponse.from(item, business)));
+                        .map(item -> toResponse(item, business)));
     }
 
     // Unified browse — categoryId and/or type optional. No params = latest active items (homepage feed).
@@ -174,6 +179,61 @@ public class CatalogService {
         return enrichWithBusiness(items);
     }
 
+    @Transactional(readOnly = true)
+    public CatalogSearchResponse search(
+            String query,
+            CatalogItemType type,
+            Long categoryId,
+            String city,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            int page,
+            int size) {
+        String trimmedQuery = query == null ? "" : query.trim();
+        if (trimmedQuery.isEmpty()) {
+            return new CatalogSearchResponse("", List.of(), false, browse(categoryId, type, page, size));
+        }
+
+        QueryExpansion expansion = aiQueryExpansionService.expand(trimmedQuery);
+        String expandedTsQuery = buildTsQuery(expansion.keywords());
+        String typeParam = type != null ? type.name() : null;
+        String cityParam = (city != null && !city.isBlank()) ? city.trim() : null;
+
+        Page<CatalogItem> items = catalogItemRepository.hybridSearch(
+                trimmedQuery,
+                expandedTsQuery,
+                typeParam,
+                categoryId,
+                cityParam,
+                minPrice,
+                maxPrice,
+                PageRequest.of(page, size)
+        );
+
+        return new CatalogSearchResponse(
+                trimmedQuery,
+                expansion.keywords(),
+                expansion.aiEnhanced(),
+                enrichWithBusiness(items)
+        );
+    }
+
+    private String buildTsQuery(List<String> keywords) {
+        if (keywords == null || keywords.isEmpty()) {
+            return "";
+        }
+        return keywords.stream()
+                .map(kw -> Arrays.stream(kw.toLowerCase().split("\\s+"))
+                        .map(tok -> tok.replaceAll("[^a-z0-9]", ""))
+                        .filter(tok -> tok.length() >= 2)
+                        .map(tok -> tok + ":*")
+                        .collect(Collectors.joining(" & ")))
+                .filter(expr -> !expr.isEmpty())
+                .map(expr -> expr.contains("&") ? "(" + expr + ")" : expr)
+                .distinct()
+                .collect(Collectors.joining(" | "));
+    }
+
     private PagedResponse<CatalogItemResponse> enrichWithBusiness(Page<CatalogItem> items) {
         Set<Long> businessIds = items.getContent().stream()
                 .map(CatalogItem::getBusinessId)
@@ -181,7 +241,11 @@ public class CatalogService {
         Map<Long, Business> businessMap = businessRepository.findAllById(businessIds).stream()
                 .collect(Collectors.toMap(Business::getId, b -> b));
         return PagedResponse.from(
-                items.map(item -> CatalogItemResponse.from(item, businessMap.get(item.getBusinessId()))));
+                items.map(item -> toResponse(item, businessMap.get(item.getBusinessId()))));
+    }
+
+    private CatalogItemResponse toResponse(CatalogItem item, Business business) {
+        return CatalogItemResponse.from(item, business, storageService.resolveUrl(item.getImageUrl()));
     }
 
     private CatalogItem findById(Long id) {

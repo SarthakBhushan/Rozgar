@@ -5,6 +5,7 @@ import com.rozgar.backend.auth.entity.User;
 import com.rozgar.backend.catalog.dto.request.CreateCatalogItemRequest;
 import com.rozgar.backend.catalog.dto.request.UpdateCatalogItemRequest;
 import com.rozgar.backend.catalog.dto.response.CatalogItemResponse;
+import com.rozgar.backend.catalog.dto.response.CatalogSearchResponse;
 import com.rozgar.backend.catalog.enums.CatalogItemType;
 import com.rozgar.backend.catalog.service.CatalogService;
 import com.rozgar.backend.common.response.ApiResponse;
@@ -17,6 +18,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.MediaType;
 import org.springframework.web.multipart.MultipartFile;
+
+import java.math.BigDecimal;
 
 @RestController
 @RequestMapping("/api/v1/catalog")
@@ -102,5 +105,22 @@ public class CatalogController {
                         catalogService.browse(categoryId, type, page, size)
                 ));
 
+    }
+
+    @GetMapping("/search")
+    public ResponseEntity<ApiResponse<CatalogSearchResponse>> search(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) CatalogItemType type,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) String city,
+            @RequestParam(required = false) BigDecimal minPrice,
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        catalogService.search(q, type, categoryId, city, minPrice, maxPrice, page, size)
+                ));
     }
 }

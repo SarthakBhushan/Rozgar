@@ -19,4 +19,6 @@ public interface RfqRepository extends JpaRepository<Rfq, Long> {
 
     Page<Rfq> findByStatusAndTargetSellerBusinessIdIsNull(
             RfqStatus status, Pageable pageable);
+
+    long countByStatus(RfqStatus status);
 }

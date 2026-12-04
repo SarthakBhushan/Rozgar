@@ -73,6 +73,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/categories/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/businesses", "/api/v1/businesses/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/catalog/browse",
+                                "/api/v1/catalog/search",
                                 "/api/v1/catalog/*", "/api/v1/catalog/business/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/rfq/*").permitAll()
 

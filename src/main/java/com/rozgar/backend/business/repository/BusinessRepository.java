@@ -23,9 +23,11 @@ public interface BusinessRepository extends JpaRepository<Business, Long> {
 
     Page<Business> findByStatus(BusinessStatus status, Pageable pageable);
 
+    long countByStatus(BusinessStatus status);
+
     @Query("SELECT b FROM Business b WHERE b.status = :status " +
             "AND (:type IS NULL OR b.businessType = :type) " +
-            "AND (:city IS NULL OR LOWER(b.city) = LOWER(CAST(:city AS string)))")
+            "AND (:city IS NULL OR LOWER(b.city) LIKE CONCAT('%', LOWER(CAST(:city AS string)), '%'))")
     Page<Business> searchBusinesses(
             @Param("status") BusinessStatus status,
             @Param("type") BusinessType type,
